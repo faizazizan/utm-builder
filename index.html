@@ -446,6 +446,9 @@
                     <span>📁 Upload CSV</span>
                     <input type="file" id="csv-upload" accept=".csv" style="display: none;" />
                 </label>
+                <button id="reformat-btn" class="btn btn-primary hidden">
+                    <span>🔄 Reformat</span>
+                </button>
                 <button id="download-btn" class="btn btn-success hidden">
                     <span>⬇️ Download CSV</span>
                 </button>
@@ -476,53 +479,31 @@
     <div id="toast" class="toast"></div>
 
     <script>
-        // Format with 60 prefix, NO 600 pattern allowed
+        // Format with 60 prefix, NO 600 pattern allowed, handle multiple 60s
         function formatNumber(raw) {
-            const sanitizedNumber = raw.replace(/\D/g, '');
+            let sanitizedNumber = raw.replace(/\D/g, '');
 
-            // Handle edge cases
-            if (sanitizedNumber === '6' || sanitizedNumber === '60') {
-                return '60';
-            }
-
-            let digits;
-
-            // Remove 60 prefix if present
-            if (sanitizedNumber.startsWith('60')) {
-                const withoutSixZero = sanitizedNumber.substring(2);
-                if (!withoutSixZero) return '60';
-                digits = withoutSixZero;
-            }
-            // Remove 6 prefix if present
-            else if (sanitizedNumber.startsWith('6')) {
-                const withoutSix = sanitizedNumber.substring(1);
-                if (!withoutSix) return '60';
-                digits = withoutSix;
-            }
-            // Handle 1 prefix
-            else if (sanitizedNumber.startsWith('1')) {
-                digits = '1' + sanitizedNumber.substring(1);
-            }
-            // Handle 01 prefix
-            else if (sanitizedNumber.startsWith('01')) {
-                digits = sanitizedNumber.substring(1);
-            }
-            // Handle 0 prefix
-            else if (sanitizedNumber.startsWith('0')) {
-                digits = sanitizedNumber.substring(1);
-            }
-            // No prefix
-            else {
-                digits = '1' + sanitizedNumber;
+            // 1. Remove all leading '60's
+            while (sanitizedNumber.startsWith('60')) {
+                sanitizedNumber = sanitizedNumber.substring(2);
             }
 
-            // Remove all leading zeros to prevent 600...
-            while (digits.startsWith('0') && digits.length > 1) {
-                digits = digits.substring(1);
+            // 2. Remove all leading '6's (to handle cases like 660123 or 6123)
+            while (sanitizedNumber.startsWith('6')) {
+                sanitizedNumber = sanitizedNumber.substring(1);
             }
 
-            // Always return with 60 prefix
-            return '60' + digits;
+            // 3. Remove all leading '0's (to handle 0123, 00123, or leftovers from above)
+            while (sanitizedNumber.startsWith('0')) {
+                sanitizedNumber = sanitizedNumber.substring(1);
+            }
+
+            // 4. Handle special case: if number starts with '1', it's valid (e.g. 123456789 -> 60123456789)
+            // If it's empty, return empty (or handle error)
+            if (sanitizedNumber.length === 0) return '';
+
+            // Always return with single 60 prefix
+            return '60' + sanitizedNumber;
         }
 
         function toWhatsAppLink(formattedNumber) {
@@ -567,7 +548,8 @@
                 return;
             }
 
-            formattedNumbers = numbers.map(formatNumber);
+            // Filter out empty results from formatting
+            formattedNumbers = numbers.map(formatNumber).filter(n => n.length > 0);
 
             const outputSection = document.getElementById('output');
             const numberList = document.getElementById('number-list');
@@ -599,11 +581,29 @@
             // Rearrange buttons
             document.getElementById('format-btn').classList.add('hidden');
             document.getElementById('upload-label').classList.add('hidden');
+
+            // Show new buttons
+            document.getElementById('reformat-btn').classList.remove('hidden');
             document.getElementById('download-btn').classList.remove('hidden');
             document.getElementById('whatsapp-btn').classList.remove('hidden');
             document.getElementById('download-wa-btn').classList.add('hidden');
 
             showToast(`Formatted ${formattedNumbers.length} numbers!`);
+        });
+
+        // Reformat Button Logic
+        document.getElementById('reformat-btn').addEventListener('click', () => {
+            // Reset UI to initial state
+            document.getElementById('output').classList.add('hidden');
+            document.getElementById('format-btn').classList.remove('hidden');
+            document.getElementById('upload-label').classList.remove('hidden');
+
+            document.getElementById('reformat-btn').classList.add('hidden');
+            document.getElementById('download-btn').classList.add('hidden');
+            document.getElementById('whatsapp-btn').classList.add('hidden');
+            document.getElementById('download-wa-btn').classList.add('hidden');
+
+            showToast('Ready to format again!');
         });
 
         document.getElementById('csv-upload').addEventListener('change', (e) => {
